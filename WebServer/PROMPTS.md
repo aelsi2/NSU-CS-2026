@@ -1,0 +1,36 @@
+# Журнал промптов
+
+- http over ssl vs https
+    - Сказал, что это одно и то же
+- I mean, if I transfer HTTP/1.1 over a TLS stream, will it be considered HTTPS?
+    - Подтвердил
+- (Еще несколько вопросов про HTTP и TLS)
+- What applications use TLS without http?
+    - email, базы данных, чаты, **IoT**, FTP, VPN
+- How does HTTPS initiate the connection? It needs to send the client hello unencrypted (assuming no ECH). So it's not just HTTP over TLS
+    - Объяснил, что всё встроено в TLS, HTTPS ничего не добавляет, но есть протоколы, которые все-таки добавляют
+- Does TLS have something like the host http header in client hello?
+    - Объяснил SNI
+- Can I omit SNI with the dns hostname if I have self-signed certificates in my app?
+    - Да, можно, но могут возникнуть проблемы с реверс прокси
+- I want to write a basic client/server project with two-sided cert-based authentication, and I don't want to use http. I want to use my own binary protocol.
+    - Объяснил mTLS, привел пример на Python
+- I'm planning on using dotnet. Does SslStream have built-in mTLS?
+    - Объяснил, как включить mTLS в SslStream на сервере, привел минимальный пример, предложил использовать один CA для сервера и клиентов
+- I think I should make clients trust the server certificate specifically, so that a client cannot impersonate the server to another client.
+    - Предложил сделать два CA или жестко прибить сертификат сервера на клиентах
+- how can I check client identity based on the certificate?
+    - Показал, как получить CN из X509Certificate2
+- (Технические вопросы по API)
+- How to generate the client CA certificate, client certificates, and the same for the server
+    - Показал два варианта, как сгенерить сертификаты в .NET и в shell-скрипте при помощи openssl
+- I'd prefer to pre-generate with openssl. Can you omit the passwords? Also, what are the extensions used? Which ones are not necessary?
+    - Убрал пароли сертификатов, привел новый пример, объяснил расширения X509
+- How can I connect to the server with a shell utility to debug it
+    - Дал команду openssl для подключения
+- It looks like connection is establishing correctly on the server. The server even detects the CN, but the client prints an error message: 40975C75E77F0000:error:0A000126:SSL routines::unexpected eof while reading:ssl/record/rec_layer_s3.c:697:
+    - Объяснил, что где-то закрывается TCP сокет без нормального закрытия SslStream
+- I'm "using" the tcpclient, then launching an background task for the client without awaiting it.
+    - Нейронное "ага, классика"
+- How do I terminate the connection properly? When I close the sslstream, the client shows the same error
+    - Объяснил, что нужно вызывать ShutdownAsync на SslStream
