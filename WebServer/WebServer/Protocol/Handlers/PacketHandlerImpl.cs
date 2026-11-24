@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using Microsoft.VisualBasic.FileIO;
 using WebServer.Protocol.Exceptions;
 
 namespace WebServer.Protocol.Handlers;
@@ -10,10 +9,10 @@ public class PacketHandlerImpl : IPacketHandler
     public void HandlePacket(IConnection connection, ReadOnlySpan<byte> packetBytes)
     {
         int headerSize = Unsafe.SizeOf<CommonHeader>();
-        
+
         if (packetBytes.Length < headerSize)
         {
-            throw new MalformedLineException("Missing common header.");
+            throw new MalformedPacketException("Missing common header.");
         }
 
         CommonHeader header = MemoryMarshal.Read<CommonHeader>(packetBytes);
@@ -21,7 +20,7 @@ public class PacketHandlerImpl : IPacketHandler
 
         if (actualSize < header.PayloadSize)
         {
-            throw new MalformedLineException(
+            throw new MalformedPacketException(
                 $"Payload size less than reported ({header.PacketId}). Reported: {header.PayloadSize}, actual: {actualSize}.");
         }
 

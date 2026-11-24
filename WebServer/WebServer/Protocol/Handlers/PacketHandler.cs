@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using Microsoft.VisualBasic.FileIO;
 using WebServer.Protocol.Exceptions;
 
 namespace WebServer.Protocol.Handlers;
@@ -28,7 +27,7 @@ public class PacketHandler<TPacket, TTail> : PacketHandlerImpl where TPacket : s
 
         if (payload.Length < packetSize)
         {
-            throw new MalformedLineException(
+            throw new MalformedPacketException(
                 $"Unexpected payload size ({TPacket.Id}). Expected: {packetSize}, actual: {payload.Length}.");
         }
 
