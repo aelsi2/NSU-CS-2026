@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="IotSystem.Protocol/IotSystem.Protocol.csproj" />
+  <Project Path="IotSystem.Server\IotSystem.Server.csproj" />
+</Solution>
