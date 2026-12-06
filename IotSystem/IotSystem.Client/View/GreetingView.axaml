@@ -21,7 +21,7 @@
                 <RowDefinition />
             </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="120" />
+                <ColumnDefinition Width="150" />
                 <ColumnDefinition Width="60" />
             </Grid.ColumnDefinitions>
             <TextBlock Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2"
@@ -30,9 +30,11 @@
                        Text="IoT Client" />
             <TextBox Grid.Row="1" Grid.Column="0"
                      Margin="5"
+                     PlaceholderText="hostname"
                      Text="{Binding Path=HostName}" />
             <TextBox Grid.Row="1" Grid.Column="1"
                      Margin="5"
+                     PlaceholderText="port"
                      Text="{Binding Path=Port}" />
             <Button Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
                     HorizontalAlignment="Right" Margin="5"
