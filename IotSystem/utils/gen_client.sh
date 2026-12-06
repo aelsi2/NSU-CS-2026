@@ -23,6 +23,6 @@ openssl x509 -req -in client/client.csr -CA client/client-ca.crt -CAkey client/c
 
 openssl pkcs12 -export -out client/client.pfx -inkey client/client.key -in client/client.crt -passout pass:
 
-cp client/client-ca.crt client-ca.crt
-cp client/client.key client.key
-cp client/client.crt client.crt
+mkdir -p certs
+cp client/client-ca.crt certs/client-ca.crt
+cp client/client.pfx certs/client.pfx

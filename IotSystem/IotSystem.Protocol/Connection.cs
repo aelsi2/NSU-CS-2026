@@ -30,23 +30,23 @@ public class Connection : IConnection
         _disposed = false;
     }
 
-    public Task Send<TPacket, TTail>(TPacket packet, ReadOnlySpan<TTail> tail, CancellationToken cancellationToken)
+    public Task SendAsync<TPacket, TTail>(TPacket packet, ReadOnlySpan<TTail> tail, CancellationToken cancellationToken)
         where TPacket : struct, IPacket where TTail : struct
     {
-        int packetSize = packet.GetBufferSize();
+        int packetSize = packet.GetBufferSize(tail);
         if (packetSize > _sendBuffer.Length)
         {
             throw new ArgumentException("Outbound packet is too large.");
         }
 
         Memory<byte> data = _sendBuffer.AsMemory()[..packetSize];
-        packet.Write(data.Span);
+        packet.Write(data.Span, tail);
 
         return _stream.WriteAsync(data, cancellationToken).AsTask()
             .ContinueWith(async _ => await _stream.FlushAsync(cancellationToken), cancellationToken);
     }
 
-    public async Task<bool> Receive(IPacketHandler handler, CancellationToken cancellationToken = default,
+    public async Task<bool> ReceiveAsync(IPacketHandler handler, CancellationToken cancellationToken = default,
         TimeSpan? timeout = null)
     {
         int commonHeaderSize = Unsafe.SizeOf<CommonHeader>();

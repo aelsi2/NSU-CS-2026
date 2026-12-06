@@ -5,6 +5,8 @@ namespace IotSystem.Protocol.Packets;
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 public struct ClientDataPacket : IPacket
 {
+    public const int MaxMeasurements = 128;
+        
     public static PacketId Id => PacketId.ClientData;
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]

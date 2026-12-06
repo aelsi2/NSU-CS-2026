@@ -8,16 +8,23 @@ namespace IotSystem.WebServer;
 public class Client : IAsyncDisposable
 {
     private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(10);
-    
+
     private readonly IConnection _connection;
     private readonly IPacketHandler _dataHandler;
+    private readonly Random _random;
 
     private ClientDataAckPacket? _lastAck;
+    private SetDataIntervalPacket? _lastInterval;
 
     public Client(IConnection connection)
     {
         _connection = connection;
-        _dataHandler = new PacketHandler<ClientDataPacket, ClientDataPacket.Measurement>(OnClientData);
+        _dataHandler = new CompositeHandler
+        {
+            [PacketId.ClientData] = new PacketHandler<ClientDataPacket, ClientDataPacket.Measurement>(OnClientData),
+            [PacketId.SetDataInterval] = new PacketHandler<SetDataIntervalPacket, byte>(OnEchoInterval)
+        };
+        _random = new Random();
         _lastAck = null;
     }
 
@@ -25,36 +32,48 @@ public class Client : IAsyncDisposable
     {
         try
         {
-            ClientHelloPacket hello = await _connection.Receive<ClientHelloPacket>(cancellationToken);
+            ClientHelloPacket hello = await _connection.ReceiveAsync<ClientHelloPacket>(cancellationToken);
 
             if (hello.ProtocolVersion != ProtocolVersion.V1)
             {
-                await _connection.Send(new ErrorPacket(ErrorCode.UnsupportedProtocol), cancellationToken);
+                await _connection.SendAsync(new ErrorPacket(ErrorCode.UnsupportedProtocol), cancellationToken);
                 return;
             }
 
-            await _connection.Send(new ServerHelloPacket(ProtocolVersion.V1), cancellationToken);
-
+            await _connection.SendAsync(new ServerHelloPacket(ProtocolVersion.V1), cancellationToken);
+            
             while (true)
             {
-                if (!await _connection.Receive(_dataHandler, cancellationToken, IdleTimeout))
+                if (!await _connection.ReceiveAsync(_dataHandler, cancellationToken, IdleTimeout))
                 {
                     break;
                 }
+                if (_lastInterval == null && _random.NextDouble() > 0.9)
+                {
+                    _lastInterval = new SetDataIntervalPacket
+                    {
+                        MeasurementInterval = TimeSpan.FromSeconds(0.1 + _random.NextDouble()),
+                        ReportInterval = TimeSpan.FromSeconds(1) + TimeSpan.FromSeconds(_random.NextDouble())
+                    };
+                }
+                if (_lastInterval is {} lastInterval)
+                {
+                    await _connection.SendAsync(lastInterval, cancellationToken);
+                }
                 if (_lastAck is { } lastAck)
                 {
-                    await _connection.Send(lastAck, cancellationToken);
+                    await _connection.SendAsync(lastAck, cancellationToken);
                     _lastAck = null;
                 }
             }
         }
         catch (MalformedPacketException)
         {
-            await _connection.Send(new ErrorPacket(ErrorCode.MalformedPacket), cancellationToken);
+            await _connection.SendAsync(new ErrorPacket(ErrorCode.MalformedPacket), cancellationToken);
         }
         catch (UnexpectedPacketException)
         {
-            await _connection.Send(new ErrorPacket(ErrorCode.UnexpectedPacket), cancellationToken);
+            await _connection.SendAsync(new ErrorPacket(ErrorCode.UnexpectedPacket), cancellationToken);
         }
     }
 
@@ -68,6 +87,14 @@ public class Client : IAsyncDisposable
             Console.Error.WriteLine($"Client measurement: {time:O} = {value}");
         }
         _lastAck = ClientDataAckPacket.ForData(packet);
+    }
+
+    private void OnEchoInterval(IConnection connection, in SetDataIntervalPacket packet, ReadOnlySpan<byte> tail)
+    {
+        if (_lastInterval is { } lastInterval && lastInterval == packet)
+        {
+            _lastInterval = null;
+        }
     }
 
     public async ValueTask DisposeAsync()

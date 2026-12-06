@@ -10,6 +10,7 @@ public class ServerParameters
     public required ushort ListenPort { get; init; }
     public required string ServerCertFile { get; init; }
     public required string ClientCAFile { get; init; }
+    public required string? RevocationListFile { get; init; }
 
     public static ServerParameters? Parse(string[] args, ICollection<ParseError> errors)
     {
@@ -45,11 +46,16 @@ public class ServerParameters
             Description = "Path to the client certificate authority for mTLS",
             Required = true
         };
+        Option<string?> revocationListFileOption = new Option<string?>("--revocation-list")
+        {
+            Description = "Path to the file containing revoked client cert serial numbers"
+        };
 
         rootCommand.Add(listenAddressOption);
         rootCommand.Add(listenPortOption);
         rootCommand.Add(serverCertOption);
         rootCommand.Add(clientCaOption);
+        rootCommand.Add(revocationListFileOption);
 
         ParseResult parseResult = rootCommand.Parse(args);
         if (parseResult.Errors.Count != 0)
@@ -68,6 +74,7 @@ public class ServerParameters
             ListenPort = parseResult.GetValue(listenPortOption),
             ClientCAFile = parseResult.GetValue(clientCaOption)!,
             ServerCertFile = parseResult.GetValue(serverCertOption)!,
+            RevocationListFile = parseResult.GetValue(revocationListFileOption),
         };
     }
 }

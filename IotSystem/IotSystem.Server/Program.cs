@@ -1,5 +1,4 @@
-﻿using System.CommandLine;
-using System.CommandLine.Parsing;
+﻿using System.CommandLine.Parsing;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
@@ -22,17 +21,22 @@ internal class Program
 
             return 1;
         }
+
         try
         {
             IPAddress address = serverParameters.ListenAddress;
             ushort port = serverParameters.ListenPort;
             string caCertPath = serverParameters.ClientCAFile;
             string serverCertPath = serverParameters.ServerCertFile;
+            string? revocationListFile = serverParameters.RevocationListFile;
+            string[] revocationList =
+                revocationListFile != null ? await File.ReadAllLinesAsync(revocationListFile) : [];
+
             using X509Certificate2 clientCaCertificate = X509CertificateLoader.LoadCertificateFromFile(caCertPath);
             using X509Certificate2 serverCertificate = X509CertificateLoader.LoadPkcs12FromFile(serverCertPath, null);
             using TcpListener listener = new TcpListener(address, port);
             listener.Start();
-            using Server server = new Server(listener, serverCertificate, clientCaCertificate);
+            using Server server = new Server(listener, serverCertificate, clientCaCertificate, revocationList);
             await server.Run();
         }
         catch (Exception exception)

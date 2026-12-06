@@ -10,35 +10,58 @@ public class Server : IDisposable
     private readonly TcpListener _tcpListener;
     private readonly X509Certificate2 _serverCertificate;
     private readonly X509Certificate2 _clientCaCertificate;
+    private readonly HashSet<string> _revokedClients;
 
     private readonly SslServerAuthenticationOptions _authenticationOptions;
 
-    public Server(TcpListener tcpListener, X509Certificate2 serverCertificate, X509Certificate2 clientCaCertificate)
+    public Server(TcpListener tcpListener, X509Certificate2 serverCertificate, X509Certificate2 clientCaCertificate,
+        IEnumerable<string>? revokedClients = null)
     {
         _tcpListener = tcpListener;
         _serverCertificate = serverCertificate;
         _clientCaCertificate = clientCaCertificate;
+        _revokedClients = revokedClients?.ToHashSet() ?? [];
         _authenticationOptions = new SslServerAuthenticationOptions
         {
-            ServerCertificate = _serverCertificate,
+            ServerCertificateContext = SslStreamCertificateContext.Create(
+                serverCertificate,
+                additionalCertificates: null,
+                offline: false,
+                trust: SslCertificateTrust.CreateForX509Collection(
+                    new X509Certificate2Collection(clientCaCertificate),
+                    sendTrustInHandshake: true)),
+            ServerCertificate = serverCertificate,
             ClientCertificateRequired = true,
-            RemoteCertificateValidationCallback = ValidateAgainstCustomCa,
+            CertificateChainPolicy = new X509ChainPolicy
+            {
+                TrustMode = X509ChainTrustMode.CustomRootTrust,
+                CustomTrustStore = { clientCaCertificate },
+                RevocationMode = X509RevocationMode.NoCheck
+            },
+            RemoteCertificateValidationCallback = ValidateRemoteClient
         };
     }
 
-    private bool ValidateAgainstCustomCa(object sender, X509Certificate? certificate, X509Chain? clientChain,
+    private bool ValidateRemoteClient(object sender, X509Certificate? cert, X509Chain? chain,
         SslPolicyErrors sslPolicyErrors)
     {
-        if (certificate is null)
+        if (sslPolicyErrors != SslPolicyErrors.None)
         {
             return false;
         }
 
-        using var chain = new X509Chain();
-        chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
-        chain.ChainPolicy.CustomTrustStore.Add(_clientCaCertificate);
-        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-        return chain.Build(new X509Certificate2(certificate));
+        if (cert is not X509Certificate2 cert2)
+        {
+            return false;
+        }
+        
+        string serial = cert2.SerialNumber;
+        if (_revokedClients.Contains(serial))
+        {
+            return false;
+        }
+
+        return true;
     }
 
     public async Task Run(CancellationToken cancellationToken = default)
@@ -67,6 +90,7 @@ public class Server : IDisposable
                     {
                         await sslStream.DisposeAsync();
                     }
+
                     tcpClient.Dispose();
                 }
             }

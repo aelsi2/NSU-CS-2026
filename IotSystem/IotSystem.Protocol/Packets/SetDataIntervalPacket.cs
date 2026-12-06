@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace IotSystem.Protocol.Packets;
 
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
-public struct SetDataIntervalPacket : IPacket
+public record struct SetDataIntervalPacket : IPacket
 {
     public static PacketId Id => PacketId.SetDataInterval;
 

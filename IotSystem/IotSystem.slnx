@@ -1,4 +1,13 @@
 <Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="Directory.Packages.props" />
+  </Folder>
+  <Project Path="IotSystem.Client.Android/IotSystem.Client.Android.csproj">
+    <Deploy />
+  </Project>
+  <Project Path="IotSystem.Client.Desktop/IotSystem.Client.Desktop.csproj" />
+  <Project Path="IotSystem.Client/IotSystem.Client.csproj" />
+  <Project Path="IotSystem.Model/IotSystem.Model.csproj" />
   <Project Path="IotSystem.Protocol/IotSystem.Protocol.csproj" />
   <Project Path="IotSystem.Server\IotSystem.Server.csproj" />
 </Solution>

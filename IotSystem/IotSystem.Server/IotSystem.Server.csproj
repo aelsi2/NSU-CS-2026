@@ -9,15 +9,12 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="System.CommandLine" Version="2.0.13"/>
+        <PackageReference Include="System.CommandLine"/>
     </ItemGroup>
     
     <ItemGroup>
         <ProjectReference Include="../IotSystem.Protocol/IotSystem.Protocol.csproj"/>
-    </ItemGroup>
-
-    <ItemGroup>
-      <Folder Include="Protocol\" />
+        <ProjectReference Include="..\IotSystem.Model\IotSystem.Model.csproj" />
     </ItemGroup>
 
 </Project>

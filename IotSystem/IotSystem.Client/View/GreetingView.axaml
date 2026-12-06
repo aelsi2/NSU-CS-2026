@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:IotSystem.Client.ViewModel"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="IotSystem.Client.View.GreetingView"
+             x:DataType="vm:GreetingViewModel">
+    <Design.DataContext>
+        <!-- This only sets the DataContext for the previewer in an IDE,
+             to set the actual DataContext for runtime, set the DataContext property in code (look at App.axaml.cs) -->
+        <vm:GreetingViewModel />
+    </Design.DataContext>
+    <Grid>
+        <Grid HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              Margin="5">
+            <Grid.RowDefinitions>
+                <RowDefinition />
+                <RowDefinition />
+                <RowDefinition />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="120" />
+                <ColumnDefinition Width="60" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2"
+                       Margin="5"
+                       FontSize="24"
+                       Text="IoT Client" />
+            <TextBox Grid.Row="1" Grid.Column="0"
+                     Margin="5"
+                     Text="{Binding Path=HostName}" />
+            <TextBox Grid.Row="1" Grid.Column="1"
+                     Margin="5"
+                     Text="{Binding Path=Port}" />
+            <Button Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
+                    HorizontalAlignment="Right" Margin="5"
+                    Content="Connect"
+                    Command="{Binding Path=ConnectCommand}" />
+        </Grid>
+    </Grid>
+</UserControl>

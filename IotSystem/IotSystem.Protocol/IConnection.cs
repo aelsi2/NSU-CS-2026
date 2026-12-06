@@ -6,9 +6,9 @@ public interface IConnection : IAsyncDisposable
 {
     public string Name { get; }
 
-    public Task Send<TPacket, TTail>(TPacket packet, ReadOnlySpan<TTail> tail,
+    public Task SendAsync<TPacket, TTail>(TPacket packet, ReadOnlySpan<TTail> tail,
         CancellationToken cancellationToken = default) where TPacket : struct, IPacket where TTail : struct;
 
-    public Task<bool> Receive(IPacketHandler handler, CancellationToken cancellationToken = default,
+    public Task<bool> ReceiveAsync(IPacketHandler handler, CancellationToken cancellationToken = default,
         TimeSpan? timeout = null);
 }
