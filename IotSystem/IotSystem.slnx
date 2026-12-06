@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/Solution Items/">
     <File Path="Directory.Packages.props" />
+    <File Path="README.md" />
   </Folder>
   <Project Path="IotSystem.Client.Android/IotSystem.Client.Android.csproj">
     <Deploy />
