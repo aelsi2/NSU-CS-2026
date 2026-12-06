@@ -13,6 +13,7 @@ public class Connection : IConnection
     private const int ReceiveBufferSize = 4096;
 
     private readonly string _name;
+    private readonly string _serial;
     private readonly SslStream _stream;
     private readonly byte[] _sendBuffer = new byte[SendBufferSize];
     private readonly byte[] _receiveBuffer = new byte[ReceiveBufferSize];
@@ -20,12 +21,15 @@ public class Connection : IConnection
     private bool _disposed;
 
     public string Name => _name;
+    public string UniqueId => _serial;
 
     public Connection(SslStream stream)
     {
         X509Certificate2? cert = stream.RemoteCertificate as X509Certificate2;
         _name = cert?.GetNameInfo(X509NameType.SimpleName, forIssuer: false) ??
                 throw new ArgumentException("Client is not authenticated.");
+        _serial = cert?.SerialNumber ??
+                  throw new ArgumentException("Client is not authenticated.");
         _stream = stream;
         _disposed = false;
     }

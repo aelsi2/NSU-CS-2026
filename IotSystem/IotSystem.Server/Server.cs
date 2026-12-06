@@ -2,6 +2,7 @@ using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 using IotSystem.Protocol;
+using IotSystem.Protocol.Packets;
 
 namespace IotSystem.WebServer;
 
@@ -10,6 +11,7 @@ public class Server : IDisposable
     private readonly TcpListener _tcpListener;
     private readonly X509Certificate2 _serverCertificate;
     private readonly X509Certificate2 _clientCaCertificate;
+    private readonly HashSet<string> _connectedClients;
     private readonly HashSet<string> _revokedClients;
 
     private readonly SslServerAuthenticationOptions _authenticationOptions;
@@ -20,6 +22,7 @@ public class Server : IDisposable
         _tcpListener = tcpListener;
         _serverCertificate = serverCertificate;
         _clientCaCertificate = clientCaCertificate;
+        _connectedClients = new HashSet<string>();
         _revokedClients = revokedClients?.ToHashSet() ?? [];
         _authenticationOptions = new SslServerAuthenticationOptions
         {
@@ -108,7 +111,37 @@ public class Server : IDisposable
             await using Connection connection = new Connection(sslStream);
             Console.Error.WriteLine($"Client connected: {connection.Name}");
             await using Client client = new Client(connection);
-            await client.Handle(cancellationToken);
+
+            bool duplicateConnection = false;
+            
+            lock (_connectedClients)
+            {
+                if (_connectedClients.Contains(connection.UniqueId))
+                {
+                    duplicateConnection = true;
+                }
+                _connectedClients.Add(connection.UniqueId);
+            }
+
+            if (duplicateConnection)
+            {
+                await connection.SendAsync(new ErrorPacket(ErrorCode.DuplicateConnection), cancellationToken);
+                Console.Error.WriteLine($"Second connection attempt: {connection.Name}");
+                return;
+            }
+
+            try
+            {
+                await client.Handle(cancellationToken);
+            }
+            finally
+            {
+                lock (_connectedClients)
+                {
+                    _connectedClients.Remove(connection.UniqueId);
+                }
+            }
+
             Console.Error.WriteLine($"Client disconnected: {connection.Name}");
         }
         catch (Exception exception)

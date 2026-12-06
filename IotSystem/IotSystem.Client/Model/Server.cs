@@ -12,6 +12,9 @@ namespace IotSystem.Client.Model;
 
 public class Server : IAsyncDisposable
 {
+    private static readonly TimeSpan MinInterval = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan MaxInterval = TimeSpan.FromSeconds(9);
+
     private readonly CancellationTokenSource _cancellationTokenSource;
     private readonly SortedSet<Measurement> _measurements;
     private readonly object _lifecycleLock;
@@ -162,8 +165,7 @@ public class Server : IAsyncDisposable
                 ServerHelloPacket serverHello = await connection.ReceiveAsync<ServerHelloPacket>(cancellationToken);
                 if (serverHello.ProtocolVersion != ProtocolVersion.V1)
                 {
-                    await connection.SendAsync(new ErrorPacket(ErrorCode.UnsupportedProtocol), cancellationToken);
-                    throw new ProtocolException("Unsupported protocol version.");
+                    throw new UnsupportedProtocolException("Unsupported protocol version.");
                 }
 
                 _logger.LogInfo("Handshake complete.");
@@ -193,18 +195,38 @@ public class Server : IAsyncDisposable
                 // propagate the original error upwards (if there is one)
                 await firstTask;
             }
-            catch (ObjectDisposedException)
-            {
-                throw;
-            }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 _logger.LogInfo("Shutting down server.");
                 throw;
             }
+            catch (ObjectDisposedException)
+            {
+                throw;
+            }
+            catch (UnexpectedPacketException exception)
+            {
+                _logger.LogError(exception.Message);
+                await SendError(connection, ErrorCode.UnexpectedPacket, cancellationToken);
+            }
+            catch (MalformedPacketException exception)
+            {
+                _logger.LogError(exception.Message);
+                await SendError(connection, ErrorCode.MalformedPacket, cancellationToken);
+            }
+            catch (UnsupportedProtocolException exception)
+            {
+                _logger.LogError(exception.Message);
+                await SendError(connection, ErrorCode.UnsupportedProtocol, cancellationToken);
+            }
+            catch (PeerErrorException exception)
+            {
+                _logger.LogError(exception.Message);
+            }
             catch (Exception exception)
             {
                 _logger.LogError(exception.Message);
+                await SendError(connection, ErrorCode.InternalError, cancellationToken);
             }
             finally
             {
@@ -288,7 +310,9 @@ public class Server : IAsyncDisposable
                     _sendLock.Release();
                 }
 
-                _logger.LogInfo($"Data sent\tt0={startTime.ToLocalTime():s} t1={endTime.ToLocalTime():s}");
+                DateTime t0 = startTime.ToLocalTime();
+                DateTime t1 = endTime.ToLocalTime();
+                _logger.LogInfo($"Data sent\tt0={t0:s} t1={t1:s}");
             }
 
             TimeSpan reportInterval;
@@ -327,15 +351,13 @@ public class Server : IAsyncDisposable
                         _measurements.GetViewBetween(lower, upper).Clear();
                     }
 
-                    _logger.LogInfo(
-                        $"Data acked\tt0={serverAck.TimeStart.ToLocalTime():s} t1={serverAck.TimeEnd.ToLocalTime():s}");
+                    DateTime t0 = serverAck.TimeStart.ToLocalTime();
+                    DateTime t1 = serverAck.TimeEnd.ToLocalTime();
+                    _logger.LogInfo($"Data acked\tt0={t0:s} t1={t1:s}");
                 }),
                 [PacketId.SetDataInterval] = new PacketHandler<SetDataIntervalPacket, byte>((_, in setInterval, _) =>
                 {
                     intervalPacket = setInterval;
-                    ReportInterval = setInterval.ReportInterval;
-                    MeasurementIntervalChanged?.Invoke(this, new MeasureIntervalChangedEventArgs(
-                        setInterval.MeasurementInterval, setInterval.ReportInterval));
                     _logger.LogInfo("Measurement interval change requested by server.");
                 })
             }, cancellationToken);
@@ -348,6 +370,22 @@ public class Server : IAsyncDisposable
 
             if (intervalPacket is { } packet)
             {
+                bool measurementValid = packet.MeasurementInterval >= MinInterval &&
+                                        packet.MeasurementInterval <= MaxInterval;
+                bool reportValid = packet.ReportInterval >= MinInterval &&
+                                   packet.MeasurementInterval <= MaxInterval;
+
+                if (!reportValid || !measurementValid)
+                {
+                    await SendError(connection, ErrorCode.BadInterval, cancellationToken);
+                    _logger.LogError("Received invalid intervals from server.");
+                    continue;
+                }
+
+                ReportInterval = packet.ReportInterval;
+                MeasurementIntervalChanged?.Invoke(this, new MeasureIntervalChangedEventArgs(
+                    packet.MeasurementInterval, packet.ReportInterval));
+
                 // echo the interval packet to acknowledge
                 await _sendLock.WaitAsync(cancellationToken);
                 try
@@ -358,8 +396,32 @@ public class Server : IAsyncDisposable
                 {
                     _sendLock.Release();
                 }
+
                 _logger.LogInfo("Echoed interval change.");
             }
+        }
+    }
+
+    private async Task SendError(Connection? connection, ErrorCode errorCode,
+        CancellationToken cancellationToken = default)
+    {
+        if (connection == null)
+        {
+            return;
+        }
+
+        await _sendLock.WaitAsync(cancellationToken);
+        try
+        {
+            await connection.SendAsync(new ErrorPacket(errorCode), cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex.Message);
+        }
+        finally
+        {
+            _sendLock.Release();
         }
     }
 

@@ -7,4 +7,5 @@ public enum ErrorCode : ushort
     UnsupportedProtocol = 2,
     UnexpectedPacket = 3,
     BadInterval = 4,
+    DuplicateConnection = 5,
 }

@@ -22,7 +22,8 @@ public class Client : IAsyncDisposable
         _dataHandler = new CompositeHandler
         {
             [PacketId.ClientData] = new PacketHandler<ClientDataPacket, ClientDataPacket.Measurement>(OnClientData),
-            [PacketId.SetDataInterval] = new PacketHandler<SetDataIntervalPacket, byte>(OnEchoInterval)
+            [PacketId.SetDataInterval] = new PacketHandler<SetDataIntervalPacket, byte>(OnEchoInterval),
+            [PacketId.Error] = new PacketHandler<ErrorPacket, byte>(OnClientError)
         };
         _random = new Random();
         _lastAck = null;
@@ -52,8 +53,8 @@ public class Client : IAsyncDisposable
                 {
                     _lastInterval = new SetDataIntervalPacket
                     {
-                        MeasurementInterval = TimeSpan.FromSeconds(0.1 + _random.NextDouble()),
-                        ReportInterval = TimeSpan.FromSeconds(1) + TimeSpan.FromSeconds(_random.NextDouble())
+                        MeasurementInterval = TimeSpan.FromSeconds(_random.NextDouble()),
+                        ReportInterval = TimeSpan.FromSeconds(0.5) + TimeSpan.FromSeconds(_random.NextDouble())
                     };
                 }
                 if (_lastInterval is {} lastInterval)
@@ -84,7 +85,7 @@ public class Client : IAsyncDisposable
         {
             DateTime time = measurement.GetTime(packet.TimeStart);
             double value = (double)measurement.Value;
-            Console.Error.WriteLine($"Client measurement: {time:O} = {value}");
+            Console.Error.WriteLine($"[{connection.Name}] Client measurement: {time:O} = {value}");
         }
         _lastAck = ClientDataAckPacket.ForData(packet);
     }
@@ -92,6 +93,14 @@ public class Client : IAsyncDisposable
     private void OnEchoInterval(IConnection connection, in SetDataIntervalPacket packet, ReadOnlySpan<byte> tail)
     {
         if (_lastInterval is { } lastInterval && lastInterval == packet)
+        {
+            _lastInterval = null;
+        }
+    }
+
+    private void OnClientError(IConnection connection, in ErrorPacket packet, ReadOnlySpan<byte> tail)
+    {
+        if (packet.Code == ErrorCode.BadInterval)
         {
             _lastInterval = null;
         }

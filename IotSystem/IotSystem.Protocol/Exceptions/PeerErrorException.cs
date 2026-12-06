@@ -21,6 +21,7 @@ public class PeerErrorException : ProtocolException
             ErrorCode.UnsupportedProtocol => "Unsupported protocol version",
             ErrorCode.UnexpectedPacket => "Unexpected packet",
             ErrorCode.BadInterval => "Bad interval",
+            ErrorCode.DuplicateConnection => "Duplicate connection",
             _ => throw new ArgumentOutOfRangeException(nameof(errorCode), errorCode, null)
         };
         return $"Peer sent error message: {error}";
